@@ -5,7 +5,7 @@
   "properties": {
     "client_id": {
       "type": "string",
-      "enum": ["client_1", "client_2"]
+      "enum": ["client_1", "client_2", "client_3", "client_4"]
     },
     "service": {
       "type": "string",

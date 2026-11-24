@@ -16,6 +16,13 @@ FEATURE_COLUMNS = [
     'T', 'RH', 'AH'
 ]
 
+CLIENT_SEASONS = {
+    "client_1": "Primavera (Marzo - Mayo)",
+    "client_2": "Verano (Junio - Agosto)",
+    "client_3": "Otoño (Septiembre - Noviembre)",
+    "client_4": "Invierno (Diciembre - Febrero)"
+}
+
 class AirQualityDataset(Dataset):
     def __init__(self, df: pd.DataFrame):
         self.X = torch.tensor(df[FEATURE_COLUMNS].values, dtype=torch.float32)
@@ -29,14 +36,15 @@ class AirQualityDataset(Dataset):
 
 def get_client_dataloader(
     client_id: str,
-    distribution_type: str = "iid",
+    distribution_type: str = "non_iid",
     batch_size: int = 32,
     shuffle: bool = True,
     base_dir: str = None
 ) -> tuple[DataLoader, int]:
     """
-    Carga el conjunto de entrenamiento local para un cliente específico.
-    Garantiza que ningún cliente acceda a los datos privados del otro.
+    Carga el conjunto de entrenamiento local para un cliente específico (client_1 a client_4).
+    Por defecto ('non_iid' / 'estaciones') carga la partición dividida por estación del año.
+    Garantiza que ningún cliente acceda a los datos privados de otro.
     """
     if base_dir is None:
         # Ruta por defecto relativa al módulo o al workspace
@@ -45,7 +53,8 @@ def get_client_dataloader(
     else:
         client_dir = os.path.join(base_dir, client_id)
 
-    filename = f"{distribution_type}_train.csv"
+    dist_key = "non_iid" if distribution_type in ("non_iid", "estaciones", "seasonal") else distribution_type
+    filename = f"{dist_key}_train.csv"
     filepath = os.path.join(client_dir, filename)
 
     if not os.path.exists(filepath):

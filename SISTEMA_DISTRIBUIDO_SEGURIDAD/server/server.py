@@ -29,13 +29,15 @@ logging.basicConfig(
 )
 logger = logging.getLogger("CoordinatorServer")
 
+ALL_CLIENT_IDS = ["client_1", "client_2", "client_3", "client_4"]
+
 class FederatedServer:
     def __init__(
         self,
         host: str = "0.0.0.0",
         port: int = 5000,
         total_rounds: int = 5,
-        min_clients: int = 2,
+        min_clients: int = 4,
         use_encryption: bool = False,
         preferred_format: str = "json",
         round_timeout: float = 30.0,
@@ -89,9 +91,9 @@ class FederatedServer:
         )
 
     def _setup_client_keys(self):
-        """Carga o asocia las claves Fernet de los clientes."""
+        """Carga o asocia las claves Fernet de los 4 clientes."""
         client_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "client")
-        for cid in ["client_1", "client_2"]:
+        for cid in ALL_CLIENT_IDS:
             key_file = os.path.join(client_dir, f".{cid}.key")
             if os.path.exists(key_file):
                 with open(key_file, "rb") as f:
@@ -222,7 +224,7 @@ class FederatedServer:
                     continue
 
                 if num_received < self.min_clients:
-                    missing = ["client_1", "client_2"]
+                    missing = list(ALL_CLIENT_IDS)
                     for c in received_clients:
                         if c in missing: missing.remove(c)
                     logger.warning(f"Tolerancia a fallos activada: Cliente(s) caído(s) {missing}. Continuando agregación parcial con {received_clients}.")
@@ -286,7 +288,7 @@ def main():
     parser.add_argument("--host", default="0.0.0.0", help="Dirección IP de escucha (default: 0.0.0.0)")
     parser.add_argument("--port", type=int, default=5000, help="Puerto TCP (default: 5000)")
     parser.add_argument("--rounds", type=int, default=5, help="Número de rondas federadas (default: 5)")
-    parser.add_argument("--min-clients", type=int, default=2, help="Mínimo de clientes por ronda (default: 2)")
+    parser.add_argument("--min-clients", type=int, default=4, help="Mínimo de clientes por ronda (default: 4)")
     parser.add_argument("--encryption", action="store_true", help="Habilitar cifrado Fernet")
     parser.add_argument("--format", default="json", choices=["json", "xml"], help="Formato de serialización preferido")
     parser.add_argument("--timeout", type=float, default=30.0, help="Timeout de ronda en segundos")

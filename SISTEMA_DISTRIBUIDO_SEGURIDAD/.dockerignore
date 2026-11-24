@@ -1,0 +1,17 @@
+# Ignorar entorno virtual local y cachés de Python para no inflar el contexto de Docker
+.venv/
+venv/
+env/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.git/
+
+# Ignorar logs y checkpoints previos generados localmente
+server/checkpoints/*.json
+server/logs/*.log
+
+# IMPORTANTE: NO ignorar client/.client_*.key ni los CSV de datos para que los contenedores
+# en las Raspberry Pi incluyan las claves Fernet y las particiones por estación
+!client/.client_*.key

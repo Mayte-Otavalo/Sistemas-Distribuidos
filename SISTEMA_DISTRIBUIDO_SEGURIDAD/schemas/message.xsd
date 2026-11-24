@@ -21,6 +21,8 @@
           <xs:restriction base="xs:string">
             <xs:enumeration value="client_1"/>
             <xs:enumeration value="client_2"/>
+            <xs:enumeration value="client_3"/>
+            <xs:enumeration value="client_4"/>
           </xs:restriction>
         </xs:simpleType>
       </xs:element>

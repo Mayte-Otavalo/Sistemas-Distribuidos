@@ -14,7 +14,7 @@ class LocalTrainer:
     def __init__(
         self,
         client_id: str,
-        distribution_type: str = "iid",
+        distribution_type: str = "non_iid",
         learning_rate: float = 0.005,
         local_epochs: int = 3,
         batch_size: int = 32

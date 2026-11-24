@@ -1,0 +1,116 @@
+services:
+  # =========================================================================
+  # NODO 0: SERVIDOR COORDINADOR
+  # =========================================================================
+  server:
+    build: .
+    image: air-quality-federated:latest
+    container_name: fl_server
+    ports:
+      - "${SERVER_PORT:-5000}:5000"
+    volumes:
+      - ./server/checkpoints:/app/server/checkpoints
+      - ./server/logs:/app/server/logs
+    command: >
+      python server/server.py
+      --host 0.0.0.0
+      --port 5000
+      --rounds ${ROUNDS:-5}
+      --min-clients ${MIN_CLIENTS:-4}
+      --format ${FORMAT:-json}
+      --timeout ${TIMEOUT:-60.0}
+      --encryption
+    networks:
+      - fl_net
+
+  # =========================================================================
+  # NODO 1: CLIENTE 1 - PRIMAVERA (Marzo, Abril, Mayo)
+  # =========================================================================
+  client_1:
+    build: .
+    image: air-quality-federated:latest
+    container_name: fl_client_1_primavera
+    depends_on:
+      - server
+    command: >
+      python client/client.py
+      --client-id client_1
+      --server-host ${SERVER_HOST:-server}
+      --server-port ${SERVER_PORT:-5000}
+      --distribution ${DISTRIBUTION:-non_iid}
+      --rounds ${ROUNDS:-5}
+      --epochs ${EPOCHS:-3}
+      --format ${FORMAT:-json}
+      --encryption
+    networks:
+      - fl_net
+
+  # =========================================================================
+  # NODO 2: CLIENTE 2 - VERANO (Junio, Julio, Agosto)
+  # =========================================================================
+  client_2:
+    build: .
+    image: air-quality-federated:latest
+    container_name: fl_client_2_verano
+    depends_on:
+      - server
+    command: >
+      python client/client.py
+      --client-id client_2
+      --server-host ${SERVER_HOST:-server}
+      --server-port ${SERVER_PORT:-5000}
+      --distribution ${DISTRIBUTION:-non_iid}
+      --rounds ${ROUNDS:-5}
+      --epochs ${EPOCHS:-3}
+      --format ${FORMAT:-json}
+      --encryption
+    networks:
+      - fl_net
+
+  # =========================================================================
+  # NODO 3: CLIENTE 3 - OTOÑO (Septiembre, Octubre, Noviembre)
+  # =========================================================================
+  client_3:
+    build: .
+    image: air-quality-federated:latest
+    container_name: fl_client_3_otono
+    depends_on:
+      - server
+    command: >
+      python client/client.py
+      --client-id client_3
+      --server-host ${SERVER_HOST:-server}
+      --server-port ${SERVER_PORT:-5000}
+      --distribution ${DISTRIBUTION:-non_iid}
+      --rounds ${ROUNDS:-5}
+      --epochs ${EPOCHS:-3}
+      --format ${FORMAT:-json}
+      --encryption
+    networks:
+      - fl_net
+
+  # =========================================================================
+  # NODO 4: CLIENTE 4 - INVIERNO (Diciembre, Enero, Febrero)
+  # =========================================================================
+  client_4:
+    build: .
+    image: air-quality-federated:latest
+    container_name: fl_client_4_invierno
+    depends_on:
+      - server
+    command: >
+      python client/client.py
+      --client-id client_4
+      --server-host ${SERVER_HOST:-server}
+      --server-port ${SERVER_PORT:-5000}
+      --distribution ${DISTRIBUTION:-non_iid}
+      --rounds ${ROUNDS:-5}
+      --epochs ${EPOCHS:-3}
+      --format ${FORMAT:-json}
+      --encryption
+    networks:
+      - fl_net
+
+networks:
+  fl_net:
+    driver: bridge

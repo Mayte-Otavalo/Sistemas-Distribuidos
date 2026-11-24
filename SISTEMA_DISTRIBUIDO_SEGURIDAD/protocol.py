@@ -177,18 +177,20 @@ def validate_xml_message(xml_bytes: bytes) -> Tuple[bool, Optional[str]]:
 # -------------------------------------------------------------
 # 4. Validación Programática en Código (Fase 3 - Activity 2)
 # -------------------------------------------------------------
+VALID_CLIENTS = ["client_1", "client_2", "client_3", "client_4"]
+
 def validate_training_report_programmatic(data: Dict[str, Any]) -> Tuple[bool, Optional[str]]:
     """
     Validación en código sin esquemas externos para el servicio 'training_report'.
     Reglas:
-    - client_id no vacío y debe ser 'client_1' o 'client_2'.
+    - client_id no vacío y debe pertenecer a VALID_CLIENTS ('client_1' a 'client_4').
     - round debe ser entero >= 0.
     - samples debe ser entero > 0.
     - local_loss debe ser numérico finito >= 0.
     """
     client_id = data.get("client_id")
-    if not client_id or not isinstance(client_id, str) or client_id not in ["client_1", "client_2"]:
-        return False, f"client_id inválido o vacío: '{client_id}'. Debe ser 'client_1' o 'client_2'."
+    if not client_id or not isinstance(client_id, str) or client_id not in VALID_CLIENTS:
+        return False, f"client_id inválido o vacío: '{client_id}'. Debe ser uno de {VALID_CLIENTS}."
 
     round_num = data.get("round")
     if round_num is None or not isinstance(round_num, int) or round_num < 0:

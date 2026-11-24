@@ -1,0 +1,245 @@
+\documentclass[11pt,a4paper]{article}
+
+% Paquetes esenciales compatibles con Overleaf / TeX Live
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning}
+\usepackage{hyperref}
+
+% Configuración de colores
+\definecolor{codebg}{RGB}{245,247,250}
+\definecolor{codeframe}{RGB}{200,205,215}
+\definecolor{primaryblue}{RGB}{25,85,155}
+\definecolor{stagefill}{RGB}{235,243,252}
+
+% Configuración de hipervínculos
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primaryblue,
+    urlcolor=primaryblue,
+    pdftitle={Hoja de Ruta de Pruebas - Sistema Distribuido con Seguridad},
+    pdfauthor={Sistema Distribuido - Calidad del Aire}
+}
+
+% Configuración de bloques de código
+\lstset{
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{codeframe},
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2
+}
+
+% Columna personalizada para tablas ajustables
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\title{\textbf{Hoja de Ruta de Pruebas (Testing Roadmap)}\\
+\large Sistema Distribuido de Aprendizaje Federado con Seguridad\\
+\normalsize (Calidad del Aire -- 4 Clientes Divididos por Estación Climática)}
+\author{Proyecto de Sistemas Distribuidos}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section{Introducción}
+El presente documento establece la \textbf{Hoja de Ruta de Pruebas} para la validación integral del sistema distribuido de aprendizaje federado orientado a la predicción de la calidad del aire. La arquitectura consta de un \textbf{Servidor Coordinador} (\texttt{Nodo 0}) y \textbf{4 Clientes Federados} (\texttt{client\_1} a \texttt{client\_4}), cuyos datos están particionados según las estaciones climáticas del año, operando sobre sockets TCP con delimitación de tramas, validación formal de esquemas (JSON Schema y XML XSD), cifrado simétrico autenticado \textbf{Fernet} y mecanismos de tolerancia a fallos.
+
+\section{Flujo General de la Hoja de Ruta}
+El plan de pruebas se estructura en cinco etapas secuenciales y progresivas, ilustradas en la Figura~\ref{fig:flujo_pruebas}.
+
+\begin{figure}[h!]
+\centering
+\begin{tikzpicture}[
+    node distance=0.6cm,
+    stage/.style={
+        rectangle,
+        rounded corners=4pt,
+        draw=primaryblue,
+        thick,
+        fill=stagefill,
+        text width=2.5cm,
+        minimum height=1.5cm,
+        align=center,
+        font=\footnotesize\bfseries
+    },
+    arrow/.style={
+        -Stealth,
+        thick,
+        draw=primaryblue
+    }
+]
+    \node[stage] (e1) {Etapa 1:\\Datos y Particiones};
+    \node[stage, right=of e1] (e2) {Etapa 2:\\Red, Framing y Esquemas};
+    \node[stage, right=of e2] (e3) {Etapa 3:\\Cifrado Fernet (4 Clientes)};
+    \node[stage, right=of e3] (e4) {Etapa 4:\\Entrenamiento Federado};
+    \node[stage, right=of e4] (e5) {Etapa 5:\\Tolerancia a Fallos};
+
+    \draw[arrow] (e1) -- (e2);
+    \draw[arrow] (e2) -- (e3);
+    \draw[arrow] (e3) -- (e4);
+    \draw[arrow] (e4) -- (e5);
+\end{tikzpicture}
+\caption{Secuencia de etapas de la hoja de ruta de pruebas.}
+\label{fig:flujo_pruebas}
+\end{figure}
+
+% -------------------------------------------------------------------------
+\section{Etapa 1: Verificación de Partición y Aislamiento de Datos}
+\textbf{Objetivo:} Comprobar que el conjunto de datos de calidad del aire (9,357 registros horarios) se divida correctamente en las 4 estaciones climáticas sin fuga de datos (\textit{data leakage}) entre clientes ni hacia los conjuntos de evaluación global.
+
+\begin{table}[h!]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l l l Y}
+\toprule
+\textbf{ID} & \textbf{Prueba} & \textbf{Archivo / Script} & \textbf{Criterio de Éxito} \\
+\midrule
+\textbf{P1.1} & Partición Non-IID por Estaciones & \texttt{data\_prep.py} & Generación de \texttt{non\_iid\_train.csv} y \texttt{local\_val.csv} para \texttt{client\_1} (Primavera: 1,963), \texttt{client\_2} (Verano: 1,545), \texttt{client\_3} (Otoño: 1,528) y \texttt{client\_4} (Invierno: 1,512). \\
+\textbf{P1.2} & Partición IID Comparativa & \texttt{data\_prep.py} & Generación de \texttt{iid\_train.csv} (1,637 muestras uniformes aleatorias por cliente). \\
+\textbf{P1.3} & Conjuntos Globales Estratificados & \texttt{client/data\_loader.py} & Existencia y carga correcta de \texttt{server/global\_val.csv} (1,402 muestras) y \texttt{server/global\_test.csv} (1,407 muestras). \\
+\bottomrule
+\end{tabularx}
+\caption{Pruebas de la Etapa 1: Preparación y aislamiento de datos.}
+\end{table}
+
+\noindent\textbf{Comando de ejecución:}
+\begin{lstlisting}[language=bash]
+python data_prep.py
+\end{lstlisting}
+
+% -------------------------------------------------------------------------
+\section{Etapa 2: Pruebas de Comunicación TCP, Framing y Esquemas}
+\textbf{Objetivo:} Validar el transporte sobre sockets TCP concurrentes, el encabezado binario de longitud de 4 bytes (\textit{message framing}) y la validación formal e informal de mensajes en texto claro.
+
+\begin{table}[h!]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l l l Y}
+\toprule
+\textbf{ID} & \textbf{Prueba} & \textbf{Archivo / Script} & \textbf{Criterio de Éxito} \\
+\midrule
+\textbf{P2.1} & Framing TCP (\texttt{>I} 4-byte header) & \texttt{protocol.py} & Transmisión íntegra de diccionarios de pesos sin truncamiento ni mezcla de tramas en el buffer TCP. \\
+\textbf{P2.2} & Serialización y Validación JSON & \texttt{request.schema.json}, \texttt{response.schema.json} & \texttt{client\_1} y \texttt{client\_3} reciben \texttt{status: "success"} al solicitar \texttt{get\_global\_model} en formato JSON. \\
+\textbf{P2.3} & Serialización y Validación XML & \texttt{schemas/message.xsd} & \texttt{client\_2} y \texttt{client\_4} reciben \texttt{status: "success"} al solicitar \texttt{get\_global\_model} en formato XML validado por XSD. \\
+\textbf{P2.4} & Validación Semántica Programática & \texttt{protocol.py} & Acepta reportes válidos (\texttt{samples > 0}, \texttt{local\_loss >= 0}) y rechaza reportes anómalos (\texttt{samples: -10} devuelve \texttt{status: "error"}). \\
+\bottomrule
+\end{tabularx}
+\caption{Pruebas de la Etapa 2: Transporte TCP y validación de esquemas.}
+\end{table}
+
+% -------------------------------------------------------------------------
+\section{Etapa 3: Pruebas de Seguridad y Cifrado Simétrico Fernet}
+\textbf{Objetivo:} Verificar la confidencialidad, integridad y autenticidad del canal mediante claves simétricas Fernet (AES-128-CBC + HMAC-SHA256) independientes por cada cliente.
+
+\begin{table}[h!]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l l l Y}
+\toprule
+\textbf{ID} & \textbf{Prueba} & \textbf{Archivo / Script} & \textbf{Criterio de Éxito} \\
+\midrule
+\textbf{P3.1} & Gestión de Claves por Cliente & \texttt{client/encryption.py}, \texttt{server/encryption.py} & Carga y asociación independiente de \texttt{.client\_1.key}, \texttt{.client\_2.key}, \texttt{.client\_3.key} y \texttt{.client\_4.key}. \\
+\textbf{P3.2} & Tráfico Cifrado Multiformato & \texttt{test\_comm\_and\_security.py} & Los 4 clientes envían peticiones cifradas en JSON y XML y reciben respuestas cifradas válidas. \\
+\textbf{P3.3} & Evaluación de \textit{Overhead} Criptográfico & \texttt{test\_comm\_and\_security.py} & Medición de \texttt{encryption\_time\_ms} y comprobación de que \texttt{bytes\_sent} cifrado $>$ \texttt{bytes\_sent} en texto claro. \\
+\bottomrule
+\end{tabularx}
+\caption{Pruebas de la Etapa 3: Cifrado simétrico Fernet.}
+\end{table}
+
+\noindent\textbf{Comando de ejecución (Etapas 2 y 3):}
+\begin{lstlisting}[language=bash]
+python test_comm_and_security.py
+\end{lstlisting}
+
+% -------------------------------------------------------------------------
+\section{Etapa 4: Pruebas de Entrenamiento Federado y Convergencia}
+\textbf{Objetivo:} Evaluar la convergencia del algoritmo \textbf{FedAvg} (\texttt{server/aggregation.py}) sobre la red neuronal \texttt{AirQualityMLP} (\texttt{server/global\_model.py}) bajo distintos escenarios de distribución de datos, formato de mensaje y seguridad.
+
+\begin{table}[h!]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l l Y Y}
+\toprule
+\textbf{ID} & \textbf{Escenario de Prueba} & \textbf{Parámetros de Configuración} & \textbf{Métricas a Registrar (\texttt{server/evaluation.py})} \\
+\midrule
+\textbf{P4.1} & Baseline Rápido (\textit{Smoke Test}) & 2 rondas, Non-IID (Estaciones), JSON, Cifrado ON & Reducción inicial de \textbf{MAE}, \textbf{RMSE} y \textbf{Loss} respecto a la Ronda 0. \\
+\textbf{P4.2} & Entrenamiento por Estaciones (Non-IID) & 5 rondas, Non-IID, JSON, Cifrado ON & Convergencia progresiva de MAE, MSE, RMSE y Loss en las 5 rondas y duración por ronda (\texttt{duration\_sec}). \\
+\textbf{P4.3} & Comparativa IID vs. Non-IID & 5 rondas, IID (\texttt{--distribution iid}), JSON, Cifrado ON & Comparación de precisión final (MAE/RMSE) entre partición climática por estación vs. distribución aleatoria uniforme. \\
+\textbf{P4.4} & Comparativa de Formato (JSON vs. XML) & 5 rondas, Non-IID, XML (\texttt{--format xml}), Cifrado ON & Comparación del tamaño de payload en bytes, RTT y duración por ronda entre JSON y XML. \\
+\textbf{P4.5} & Impacto del Cifrado (ON vs. OFF) & 5 rondas, Non-IID, \texttt{--no-encryption} vs. Cifrado ON & Cuantificación de la sobrecarga en latencia (ms) y bytes transmitidos con Fernet activado. \\
+\bottomrule
+\end{tabularx}
+\caption{Pruebas de la Etapa 4: Entrenamiento federado y evaluación del modelo global.}
+\end{table}
+
+\noindent\textbf{Comandos de ejecución:}
+\begin{lstlisting}[language=bash]
+# P4.1: Prueba rapida (2 rondas)
+python run_demo_local.py --rounds 2
+
+# P4.2: Entrenamiento completo por estaciones (5 rondas, Non-IID, JSON, Cifrado)
+python run_demo_local.py --rounds 5 --distribution non_iid --format json
+
+# P4.3: Entrenamiento con distribucion IID (5 rondas)
+python run_demo_local.py --rounds 5 --distribution iid --format json
+
+# P4.4: Entrenamiento usando XML cifrado
+python run_demo_local.py --rounds 5 --distribution non_iid --format xml
+
+# P4.5: Entrenamiento sin cifrado para comparar rendimiento
+python run_demo_local.py --rounds 5 --no-encryption
+\end{lstlisting}
+
+% -------------------------------------------------------------------------
+\section{Etapa 5: Pruebas de Tolerancia a Fallos, Idempotencia y Recuperación}
+\textbf{Objetivo:} Verificar que el sistema distribuido continúe operando ante desconexiones parciales de clientes, mensajes duplicados o reinicios inesperados del servidor coordinador (\texttt{server/fault\_tolerance.py}).
+
+\begin{table}[h!]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{l l Y Y}
+\toprule
+\textbf{ID} & \textbf{Prueba} & \textbf{Mecanismo Evaluado} & \textbf{Resultado Esperado y Evidencia} \\
+\midrule
+\textbf{P5.1} & Caída Parcial de Clientes (\textit{Timeout} y Agregación Parcial) & Iniciar el servidor esperando 4 clientes (\texttt{--min-clients 4}) y conectar solo 3 clientes (\texttt{client\_1} a \texttt{client\_3}). & Tras agotarse \texttt{round\_timeout} (30s), el servidor detecta la ausencia de \texttt{client\_4}, registra \texttt{PARTIAL\_CLIENT\_FAILURE} en \texttt{failures.log} y ejecuta FedAvg parcial con los 3 clientes activos. \\
+\textbf{P5.2} & Idempotencia ante Mensajes Duplicados & Envío de \texttt{training\_report} con el mismo identificador \texttt{message\_id} (UUID). & El servidor detecta el UUID repetido mediante \texttt{is\_duplicate\_message}, descarta la actualización duplicada y registra \texttt{DUPLICATE\_MESSAGE\_IGNORED} en \texttt{events.log}. \\
+\textbf{P5.3} & Persistencia y Restauración de Checkpoints & Interrumpir el servidor en una ronda intermedia y reiniciarlo con \texttt{--restore}. & El servidor carga \texttt{server/checkpoints/latest\_state.json}, restaura la ronda, versión y pesos globales, y registra \texttt{CHECKPOINT\_RESTORED} con el tiempo de recuperación en ms. \\
+\textbf{P5.4} & Reintentos del Cliente ante Caída Temporal & Iniciar un cliente antes que el servidor o interrumpir temporalmente la conexión. & El cliente (\texttt{client/client.py}) ejecuta hasta \texttt{max\_retries=5} intentos espaciados cada \texttt{3.0s} antes de abortar. \\
+\bottomrule
+\end{tabularx}
+\caption{Pruebas de la Etapa 5: Tolerancia a fallos, idempotencia y recuperación.}
+\end{table}
+
+% -------------------------------------------------------------------------
+\section{Entregables y Evidencias Generadas}
+Al finalizar la ejecución de las 5 etapas de la hoja de ruta, se obtienen las siguientes evidencias experimentales:
+\begin{enumerate}
+    \item \textbf{Tabla de convergencia del modelo global:} Evolución por ronda de las métricas \texttt{MAE}, \texttt{MSE}, \texttt{RMSE} y \texttt{Loss} desde la Ronda 0 hasta la Ronda 5.
+    \item \textbf{Métricas de red y seguridad:} Tiempos de ida y vuelta (\texttt{round\_trip\_time\_ms}), tiempos de cifrado (\texttt{encryption\_time\_ms}) y volumen de tráfico (\texttt{bytes\_sent}) comparando texto claro vs. Fernet y JSON vs. XML.
+    \item \textbf{Checkpoints atómicos:} Archivos \texttt{checkpoint\_round\_X.json} y \texttt{latest\_state.json} almacenados en \texttt{server/checkpoints/}.
+    \item \textbf{Bitácoras de auditoría:} Registro estructurado JSONL de eventos operativos en \texttt{server/logs/events.log} y registro de fallos/timeouts en \texttt{server/logs/failures.log}.
+\end{enumerate}
+
+\end{document}

@@ -1,6 +1,10 @@
 """
 Cliente Federado de Aprendizaje Automático (AIR_QUALITY_DISTRIBUTED).
-Punto de entrada para Cliente 1 (PC 2) y Cliente 2 (Raspberry Pi).
+Punto de entrada para los 4 Clientes Federados divididos por estación climática:
+- client_1: Primavera (Marzo - Mayo)
+- client_2: Verano (Junio - Agosto)
+- client_3: Otoño (Septiembre - Noviembre)
+- client_4: Invierno (Diciembre - Febrero)
 Entrena localmente con datos aislados, calcula deltas y se comunica con el servidor coordinador vía TCP.
 """
 
@@ -15,7 +19,7 @@ from typing import Optional, Dict, Any
 # Añadir directorio raíz al path para importaciones limpias
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from client.data_loader import get_client_dataloader
+from client.data_loader import get_client_dataloader, CLIENT_SEASONS
 from client.local_training import LocalTrainer
 from client.encryption import ClientSecurityManager
 from client.communication import ClientCommunication
@@ -33,7 +37,7 @@ class FederatedClient:
         client_id: str = "client_1",
         server_host: str = "127.0.0.1",
         server_port: int = 5000,
-        distribution_type: str = "iid",
+        distribution_type: str = "non_iid",
         use_encryption: bool = False,
         preferred_format: str = "json",
         local_epochs: int = 3,
@@ -125,7 +129,8 @@ class FederatedClient:
 
     def run_rounds(self, total_rounds: int):
         """Ejecuta el ciclo de entrenamiento federado para el número de rondas especificado."""
-        logger.info(f"=== INICIANDO CLIENTE {self.client_id} (Distribución: {self.distribution_type}, Cifrado: {self.use_encryption}, Formato: {self.preferred_format}) ===")
+        season_name = CLIENT_SEASONS.get(self.client_id, "Estación Desconocida")
+        logger.info(f"=== INICIANDO CLIENTE {self.client_id} | Estación: {season_name} (Distribución: {self.distribution_type}, Cifrado: {self.use_encryption}, Formato: {self.preferred_format}) ===")
 
         last_trained_round = 0
 
@@ -145,14 +150,14 @@ class FederatedClient:
                 continue
 
             target_round = current_server_round
-            logger.info(f"\n[{self.client_id}] >>> Iniciando entrenamiento para Ronda Federada {target_round} / {total_rounds} <<<")
+            logger.info(f"\n[{self.client_id} - {season_name}] >>> Iniciando entrenamiento para Ronda Federada {target_round} / {total_rounds} <<<")
 
             # 2. Entrenamiento local
             t0 = time.time()
             deltas, num_samples, final_loss = self.trainer.train_round(global_weights)
             train_time = time.time() - t0
 
-            logger.info(f"[{self.client_id}] Entrenamiento local completado ({train_time:.2f}s): {num_samples} muestras, Loss final: {final_loss:.4f}")
+            logger.info(f"[{self.client_id}] Entrenamiento local completado ({train_time:.2f}s): {num_samples} muestras ({season_name}), Loss final: {final_loss:.4f}")
 
             # 3. Enviar deltas al servidor
             delivered = self.send_training_report_with_retry(target_round, num_samples, final_loss, deltas)
@@ -166,14 +171,14 @@ class FederatedClient:
             time.sleep(0.5)
 
         self.comm.close()
-        logger.info(f"=== CLIENTE {self.client_id} HA FINALIZADO SUS RONDAS ===")
+        logger.info(f"=== CLIENTE {self.client_id} ({season_name}) HA FINALIZADO SUS RONDAS ===")
 
 def main():
-    parser = argparse.ArgumentParser(description="Cliente Federado - AIR_QUALITY_DISTRIBUTED")
-    parser.add_argument("--client-id", required=True, choices=["client_1", "client_2"], help="Identificador del cliente")
+    parser = argparse.ArgumentParser(description="Cliente Federado (4 Clientes por Estación) - AIR_QUALITY_DISTRIBUTED")
+    parser.add_argument("--client-id", required=True, choices=["client_1", "client_2", "client_3", "client_4"], help="Identificador del cliente (client_1: Primavera, client_2: Verano, client_3: Otoño, client_4: Invierno)")
     parser.add_argument("--server-host", default="127.0.0.1", help="Dirección IP del servidor coordinador")
     parser.add_argument("--server-port", type=int, default=5000, help="Puerto TCP del servidor")
-    parser.add_argument("--distribution", default="iid", choices=["iid", "non_iid"], help="Tipo de distribución de datos locales")
+    parser.add_argument("--distribution", default="non_iid", choices=["non_iid", "iid", "estaciones"], help="Tipo de distribución de datos locales ('non_iid'/'estaciones' divide por estación climática)")
     parser.add_argument("--rounds", type=int, default=5, help="Total de rondas a ejecutar")
     parser.add_argument("--epochs", type=int, default=3, help="Épocas locales por ronda")
     parser.add_argument("--lr", type=float, default=0.005, help="Tasa de aprendizaje (learning rate)")
