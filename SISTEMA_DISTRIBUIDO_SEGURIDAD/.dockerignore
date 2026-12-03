@@ -12,6 +12,13 @@ __pycache__/
 server/checkpoints/*.json
 server/logs/*.log
 
-# IMPORTANTE: NO ignorar client/.client_*.key ni los CSV de datos para que los contenedores
-# en las Raspberry Pi incluyan las claves Fernet y las particiones por estación
+# Ignorar copias duplicadas y paquetes de despliegue en la raíz
+/client_3/
+/client_4/
+/deploy_packages/
+
+# IMPORTANTE: NO ignorar client/.client_*.key ni los CSV de datos para que cada
+# imagen independiente (Dockerfile.server y Dockerfile.client_1..4) incluya
+# únicamente las claves Fernet y particiones que le corresponden
 !client/.client_*.key
+!client/local_data/

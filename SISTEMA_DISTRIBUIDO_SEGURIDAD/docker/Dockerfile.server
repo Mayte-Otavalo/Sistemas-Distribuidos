@@ -1,0 +1,54 @@
+# =============================================================================
+# IMAGEN INDEPENDIENTE - NODO 0: SERVIDOR COORDINADOR
+# Compatible con Raspberry Pi (ARM64 / ARMv7) y PC (AMD64)
+# Contiene únicamente el código del servidor, datos de evaluación global y las
+# claves Fernet necesarias para autenticar a los 4 clientes (SIN local_data).
+# =============================================================================
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app
+
+WORKDIR /app
+
+# Dependencias mínimas del sistema para lxml y cryptography en ARM/AMD64
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libxml2 \
+    libxslt1.1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Instalar PyTorch CPU y dependencias de ejecución (capa compartida en caché)
+RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu \
+    torch \
+    numpy \
+    pandas \
+    cryptography \
+    jsonschema \
+    lxml
+
+# Copiar únicamente archivos necesarios para el Servidor Coordinador
+COPY protocol.py ./
+COPY schemas/ ./schemas/
+COPY server/ ./server/
+# Utilidades compartidas (sin copiar client/local_data ni código de entrenamiento cliente)
+COPY client/data_loader.py client/encryption.py ./client/
+# Claves Fernet registradas para autenticar los 4 clientes federados
+COPY client/.client_1.key client/.client_2.key client/.client_3.key client/.client_4.key ./client/
+
+# Crear directorios de persistencia de checkpoints y logs
+RUN mkdir -p /app/server/checkpoints /app/server/logs
+
+# Variables de configuración por defecto (sobreescribibles con -e en docker run)
+ENV SERVER_HOST=0.0.0.0 \
+    SERVER_PORT=5000 \
+    WEB_PORT=8080 \
+    KEEP_ALIVE=true \
+    ROUNDS=5 \
+    MIN_CLIENTS=4 \
+    FORMAT=json \
+    TIMEOUT=60.0
+
+EXPOSE 5000 8080
+
+CMD ["sh", "-c", "KEEP_FLAG=''; if [ \"$KEEP_ALIVE\" = \"true\" ]; then KEEP_FLAG='--keep-alive'; fi; python server/server.py --host ${SERVER_HOST} --port ${SERVER_PORT} --web-port ${WEB_PORT} --rounds ${ROUNDS} --min-clients ${MIN_CLIENTS} --format ${FORMAT} --timeout ${TIMEOUT} --encryption ${KEEP_FLAG}"]

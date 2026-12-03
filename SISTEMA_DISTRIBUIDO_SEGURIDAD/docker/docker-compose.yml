@@ -1,0 +1,115 @@
+services:
+  # =========================================================================
+  # NODO 0: SERVIDOR COORDINADOR (Imagen independiente)
+  # =========================================================================
+  server:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.server
+    image: air-quality-server:latest
+    container_name: fl_ind_server
+    ports:
+      - "${SERVER_PORT:-5000}:5000"
+      - "${WEB_PORT:-8080}:8080"
+    environment:
+      - SERVER_HOST=0.0.0.0
+      - SERVER_PORT=5000
+      - WEB_PORT=${WEB_PORT:-8080}
+      - KEEP_ALIVE=${KEEP_ALIVE:-true}
+      - ROUNDS=${ROUNDS:-5}
+      - MIN_CLIENTS=${MIN_CLIENTS:-4}
+      - FORMAT=${FORMAT:-json}
+      - TIMEOUT=${TIMEOUT:-60.0}
+    volumes:
+      - ../server/checkpoints:/app/server/checkpoints
+      - ../server/logs:/app/server/logs
+    networks:
+      - fl_net
+
+  # =========================================================================
+  # NODO 1: CLIENTE 1 - PRIMAVERA (Marzo, Abril, Mayo)
+  # =========================================================================
+  client_1:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.client_1
+    image: air-quality-client-1:latest
+    container_name: fl_ind_client_1_primavera
+    depends_on:
+      - server
+    environment:
+      - SERVER_HOST=${SERVER_HOST:-server}
+      - SERVER_PORT=${SERVER_PORT:-5000}
+      - DISTRIBUTION=${DISTRIBUTION:-non_iid}
+      - ROUNDS=${ROUNDS:-5}
+      - EPOCHS=${EPOCHS:-3}
+      - FORMAT=${FORMAT:-json}
+    networks:
+      - fl_net
+
+  # =========================================================================
+  # NODO 2: CLIENTE 2 - VERANO (Junio, Julio, Agosto)
+  # =========================================================================
+  client_2:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.client_2
+    image: air-quality-client-2:latest
+    container_name: fl_ind_client_2_verano
+    depends_on:
+      - server
+    environment:
+      - SERVER_HOST=${SERVER_HOST:-server}
+      - SERVER_PORT=${SERVER_PORT:-5000}
+      - DISTRIBUTION=${DISTRIBUTION:-non_iid}
+      - ROUNDS=${ROUNDS:-5}
+      - EPOCHS=${EPOCHS:-3}
+      - FORMAT=${FORMAT:-json}
+    networks:
+      - fl_net
+
+  # =========================================================================
+  # NODO 3: CLIENTE 3 - OTOÑO (Septiembre, Octubre, Noviembre)
+  # =========================================================================
+  client_3:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.client_3
+    image: air-quality-client-3:latest
+    container_name: fl_ind_client_3_otono
+    depends_on:
+      - server
+    environment:
+      - SERVER_HOST=${SERVER_HOST:-server}
+      - SERVER_PORT=${SERVER_PORT:-5000}
+      - DISTRIBUTION=${DISTRIBUTION:-non_iid}
+      - ROUNDS=${ROUNDS:-5}
+      - EPOCHS=${EPOCHS:-3}
+      - FORMAT=${FORMAT:-json}
+    networks:
+      - fl_net
+
+  # =========================================================================
+  # NODO 4: CLIENTE 4 - INVIERNO (Diciembre, Enero, Febrero)
+  # =========================================================================
+  client_4:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.client_4
+    image: air-quality-client-4:latest
+    container_name: fl_ind_client_4_invierno
+    depends_on:
+      - server
+    environment:
+      - SERVER_HOST=${SERVER_HOST:-server}
+      - SERVER_PORT=${SERVER_PORT:-5000}
+      - DISTRIBUTION=${DISTRIBUTION:-non_iid}
+      - ROUNDS=${ROUNDS:-5}
+      - EPOCHS=${EPOCHS:-3}
+      - FORMAT=${FORMAT:-json}
+    networks:
+      - fl_net
+
+networks:
+  fl_net:
+    driver: bridge

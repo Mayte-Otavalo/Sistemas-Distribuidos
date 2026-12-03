@@ -134,9 +134,19 @@ python client/client.py --client-id client_4 --server-host <IP_DEL_SERVIDOR> --s
 
 ---
 
-## 5. Despliegue en Raspberry Pi con Docker
+## 5. Despliegue en Raspberry Pi con Docker (5 Imágenes Independientes en `docker/`)
 
-El proyecto incluye `Dockerfile`, `.dockerignore` y `docker-compose.yml` optimizados para arquitecturas **ARM64** (Raspberry Pi 3/4/5 con Raspberry Pi OS de 64 bits) y **AMD64** (PC/Laptop), instalando PyTorch en versión CPU para reducir el tamaño de la imagen y el consumo de RAM.
+En la carpeta `docker/` se encuentran los **5 archivos Dockerfile independientes** (1 para el Servidor Coordinador y 1 por cada Cliente Federado) y su archivo `docker/docker-compose.yml`, optimizados para arquitecturas **ARM64** (Raspberry Pi 3/4/5 con Raspberry Pi OS de 64 bits) y **AMD64** (PC/Laptop) usando PyTorch CPU:
+
+| Nodo | Dockerfile | Imagen generada | Aislamiento incluido en la imagen |
+| :--- | :--- | :--- | :--- |
+| **Servidor** | `docker/Dockerfile.server` | `air-quality-server:latest` | Código servidor, `global_val.csv`, `global_test.csv` y claves Fernet de registro (sin `local_data/`) |
+| **Cliente 1 (Primavera)** | `docker/Dockerfile.client_1` | `air-quality-client-1:latest` | Código cliente + modelo MLP + **solo** `local_data/client_1/` y `.client_1.key` |
+| **Cliente 2 (Verano)** | `docker/Dockerfile.client_2` | `air-quality-client-2:latest` | Código cliente + modelo MLP + **solo** `local_data/client_2/` y `.client_2.key` |
+| **Cliente 3 (Otoño)** | `docker/Dockerfile.client_3` | `air-quality-client-3:latest` | Código cliente + modelo MLP + **solo** `local_data/client_3/` y `.client_3.key` |
+| **Cliente 4 (Invierno)** | `docker/Dockerfile.client_4` | `air-quality-client-4:latest` | Código cliente + modelo MLP + **solo** `local_data/client_4/` y `.client_4.key` |
+
+> Todas las imágenes comparten el mismo código base Python (sin duplicar scripts) y las mismas capas base de PyTorch/dependencias para aprovechar la caché de Docker, pero cada imagen empaqueta únicamente los datos y credenciales de su propio nodo.
 
 ### 5.1. Instalar Docker en cada Raspberry Pi
 En la terminal de cada Raspberry Pi:
@@ -147,58 +157,75 @@ sudo usermod -aG docker $USER
 newgrp docker
 ```
 
-### 5.2. Construir la Imagen Docker
-Copia la carpeta `SISTEMA_DISTRIBUIDO_SEGURIDAD` en cada nodo (PC/Raspberry Pi) y construye la imagen:
+### 5.2. Construir cada Imagen Independiente
+
+Desde la carpeta raíz `SISTEMA_DISTRIBUIDO_SEGURIDAD`, construye únicamente la imagen que corresponde al dispositivo (o todas si vas a probar en un solo equipo):
+
 ```bash
-docker build -t air-quality-federated:latest .
+# En el Nodo Servidor:
+docker build -f docker/Dockerfile.server -t air-quality-server:latest .
+
+# En la Raspberry Pi 1 (Primavera):
+docker build -f docker/Dockerfile.client_1 -t air-quality-client-1:latest .
+
+# En la Raspberry Pi 2 (Verano):
+docker build -f docker/Dockerfile.client_2 -t air-quality-client-2:latest .
+
+# En la Raspberry Pi 3 (Otoño):
+docker build -f docker/Dockerfile.client_3 -t air-quality-client-3:latest .
+
+# En la Raspberry Pi 4 (Invierno):
+docker build -f docker/Dockerfile.client_4 -t air-quality-client-4:latest .
 ```
 
-### 5.3. Opción A: Ejecución Distribuida en Red Local (Varias Raspberry Pi Físicas)
+### 5.3. Opción A: Ejecución Distribuida en Red Local (Dispositivos Físicos Separados)
 
-Supongamos que el **Servidor Coordinador** corre en la IP `192.168.1.100` (puede ser una PC o una Raspberry Pi) y cada **Cliente** corre en su propia Raspberry Pi conectada a la misma red LAN/Wi-Fi:
+Supongamos que el **Servidor Coordinador** corre en la IP `192.168.1.100` (PC o Raspberry Pi) y cada **Cliente** corre en su propio dispositivo dentro de la misma red LAN/Wi-Fi:
 
 1. **En el Nodo Servidor (`192.168.1.100`):**
    ```bash
-   docker run --rm -it -p 5000:5000 \
+   docker run --rm -it -p 5000:5000 -p 8080:8080 \
+     -e ROUNDS=5 -e MIN_CLIENTS=4 -e TIMEOUT=60 -e KEEP_ALIVE=true \
      -v "$(pwd)/server/checkpoints:/app/server/checkpoints" \
      -v "$(pwd)/server/logs:/app/server/logs" \
-     air-quality-federated:latest \
-     python server/server.py --host 0.0.0.0 --port 5000 --rounds 5 --min-clients 4 --timeout 60 --encryption
+     air-quality-server:latest
    ```
+   > **Panel Web interactivo:** abre `http://192.168.1.100:8080` (o `http://localhost:8080` en el mismo equipo) desde cualquier navegador en la red local para ver las rondas en tiempo real y probar el predictor de calidad del aire.
 
 2. **En la Raspberry Pi 1 (Primavera - `client_1`):**
    ```bash
-   docker run --rm -it air-quality-federated:latest \
-     python client/client.py --client-id client_1 --server-host 192.168.1.100 --server-port 5000 --distribution non_iid --rounds 5 --encryption
+   docker run --rm -it -e SERVER_HOST=192.168.1.100 -e ROUNDS=5 air-quality-client-1:latest
    ```
 
 3. **En la Raspberry Pi 2 (Verano - `client_2`):**
    ```bash
-   docker run --rm -it air-quality-federated:latest \
-     python client/client.py --client-id client_2 --server-host 192.168.1.100 --server-port 5000 --distribution non_iid --rounds 5 --encryption
+   docker run --rm -it -e SERVER_HOST=192.168.1.100 -e ROUNDS=5 air-quality-client-2:latest
    ```
 
 4. **En la Raspberry Pi 3 (Otoño - `client_3`):**
    ```bash
-   docker run --rm -it air-quality-federated:latest \
-     python client/client.py --client-id client_3 --server-host 192.168.1.100 --server-port 5000 --distribution non_iid --rounds 5 --encryption
+   docker run --rm -it -e SERVER_HOST=192.168.1.100 -e ROUNDS=5 air-quality-client-3:latest
    ```
 
 5. **En la Raspberry Pi 4 (Invierno - `client_4`):**
    ```bash
-   docker run --rm -it air-quality-federated:latest \
-     python client/client.py --client-id client_4 --server-host 192.168.1.100 --server-port 5000 --distribution non_iid --rounds 5 --encryption
+   docker run --rm -it -e SERVER_HOST=192.168.1.100 -e ROUNDS=5 air-quality-client-4:latest
    ```
 
-> **Nota:** Si tienes menos de 4 Raspberry Pi físicas, puedes cambiar `--min-clients` en el servidor o levantar más de un contenedor cliente en una misma Raspberry Pi.
+> **Nota:** Si deseas personalizar formato o distribución, añade `-e FORMAT=xml` o `-e DISTRIBUTION=iid`. Si cuentas con menos de 4 clientes físicos, ajusta `-e MIN_CLIENTS=3` en el servidor.
 
-### 5.4. Opción B: Levantar los 5 Contenedores con Docker Compose (Simulación de Clúster)
+### 5.4. Opción B: Construir y Levantar las 5 Imágenes con Docker Compose
 
-Para levantar el servidor y los 4 clientes en contenedores independientes conectados por una red virtual Docker en una sola máquina o Raspberry Pi:
+Desde la raíz del proyecto:
 ```bash
+docker compose -f docker/docker-compose.yml up --build
+```
+O entrando primero a la carpeta `docker/`:
+```bash
+cd docker
 docker compose up --build
 ```
 También puedes personalizar parámetros mediante variables de entorno:
 ```bash
-ROUNDS=5 FORMAT=xml DISTRIBUTION=non_iid docker compose up
+ROUNDS=5 FORMAT=xml DISTRIBUTION=non_iid docker compose -f docker/docker-compose.yml up
 ```

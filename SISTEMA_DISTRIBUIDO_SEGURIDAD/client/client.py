@@ -16,8 +16,13 @@ import argparse
 import logging
 from typing import Optional, Dict, Any
 
-# Añadir directorio raíz al path para importaciones limpias
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Añadir directorio raíz al path y remover directorio actual para evitar colisión de nombre 'client.py' con el paquete 'client'
+_current_dir = os.path.dirname(os.path.abspath(__file__))
+_root_dir = os.path.dirname(_current_dir)
+if _current_dir in sys.path:
+    sys.path.remove(_current_dir)
+if _root_dir not in sys.path:
+    sys.path.insert(0, _root_dir)
 
 from client.data_loader import get_client_dataloader, CLIENT_SEASONS
 from client.local_training import LocalTrainer

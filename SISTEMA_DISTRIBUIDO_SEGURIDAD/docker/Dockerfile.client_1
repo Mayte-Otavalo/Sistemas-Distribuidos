@@ -1,0 +1,48 @@
+# =============================================================================
+# IMAGEN INDEPENDIENTE - NODO 1: CLIENTE 1 (PRIMAVERA: Marzo - Mayo)
+# Compatible con Raspberry Pi (ARM64 / ARMv7) y PC (AMD64)
+# Aislamiento estricto: incluye ÚNICAMENTE el dataset local de client_1 y su
+# clave Fernet privada (.client_1.key).
+# =============================================================================
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app
+
+WORKDIR /app
+
+# Dependencias mínimas del sistema para lxml y cryptography en ARM/AMD64
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libxml2 \
+    libxslt1.1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Instalar PyTorch CPU y dependencias de ejecución (capa compartida en caché)
+RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu \
+    torch \
+    numpy \
+    pandas \
+    cryptography \
+    jsonschema \
+    lxml
+
+# Copiar código común del cliente y definición de la red neuronal MLP
+COPY protocol.py ./
+COPY schemas/ ./schemas/
+COPY server/__init__.py server/global_model.py ./server/
+COPY client/client.py client/communication.py client/data_loader.py client/encryption.py client/local_training.py ./client/
+
+# Aislamiento de privacidad: ÚNICAMENTE clave y datos locales de client_1 (Primavera)
+COPY client/.client_1.key ./client/
+COPY client/local_data/client_1/ ./client/local_data/client_1/
+
+# Variables de configuración por defecto (sobreescribibles con -e en docker run)
+ENV SERVER_HOST=server \
+    SERVER_PORT=5000 \
+    DISTRIBUTION=non_iid \
+    ROUNDS=5 \
+    EPOCHS=3 \
+    FORMAT=json
+
+CMD ["sh", "-c", "python client/client.py --client-id client_1 --server-host ${SERVER_HOST} --server-port ${SERVER_PORT} --distribution ${DISTRIBUTION} --rounds ${ROUNDS} --epochs ${EPOCHS} --format ${FORMAT} --encryption"]
